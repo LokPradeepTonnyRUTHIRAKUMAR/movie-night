@@ -151,7 +151,7 @@ In development mode, navigating to `/movies/2` can display the loading UI becaus
 
 In production, `/movies/2` is statically generated during the build using `generateStaticParams()`. Its HTML is already generated, so it does not need to wait for the data request when opened.
 
-At the end of Lab 3, `/movies` used `export const dynamic = "force-dynamic"`, so it was rendered on demand. That remains the setup at the end of Session 5.
+At the end of Lab 3, `/movies` used `export const dynamic = "force-dynamic"`, so it was rendered on demand. Lab 4 part 2 replaces that setting with a 10-second revalidation policy.
 
 ---
 
@@ -180,4 +180,40 @@ The intentional break rendered the server environment variable into the prerende
 ### 3. Why are function props and `server-only` imports rejected at the Client Component boundary?
 
 Props crossing from a Server Component to a Client Component must be serializable data, so a callback function cannot be sent in the RSC payload. A `server-only` module can contain server credentials and code, so importing and using it in a Client Component would cross that boundary and expose server-only behavior to the browser bundle.
+
+## Lab 4, part 2
+
+### Part E: predicted and actual strategies
+
+| Page | Fetch option | Expected build output | Strategy and fit |
+|---|---|---|---|
+| `/movies` | `next: { revalidate: 10 }` | `○ /movies` with `10s` | ISR: the catalogue is prerendered and refreshed in the background at most every 10 seconds. |
+| `/movies/[id]` | `cache: "force-cache"` | `● /movies/[id]` | SSG: each known movie detail is generated at build time and can be served immediately. |
+| `/` | `cache: "no-store"` for movies and votes | `ƒ /` | SSR: the live vote counts are requested for every visit. |
+| `/movies-client` | Browser `fetch` in `useEffect` | `○ /movies-client` | CSR: the browser fetches and renders the list after the initial HTML loads. |
+
+The first two outputs are from the handout's expected build. The build could not be run here because the sandbox denied the local API server's bind on `127.0.0.1:4001` (`listen EPERM`).
+
+### 1. Why do these strategies fit?
+
+`/movies` uses ISR because a short delay in catalogue updates is acceptable while the page remains fast between regenerations. Movie detail pages use SSG because their known set is generated at build time. The home page uses SSR because votes must be current. `/movies-client` uses CSR to demonstrate browser-side fetching; the HTML initially contains its loading state.
+
+### 2. Which eight API calls happen during a clean build?
+
+`GET /api/movies` is called once by `generateStaticParams()` and once by `/movies` with a different cache option. Then `GET /api/movies/1` through `/api/movies/6` are called once each. `generateMetadata()` and the detail page share each matching request through render-time memoization.
+
+### 3. What does Suspense and Promise.all improve?
+
+Without Suspense, the page waits for both sequential API calls before sending its first byte, so first byte and total time are both about 2.5 seconds. Suspense lets the page shell and fallback arrive immediately, improving first-byte time while the full response still takes about 2.5 seconds. `Promise.all` overlaps the independent one-second movie request and 1.5-second votes request, reducing total time to about 1.5 seconds while keeping the fast first byte.
+
+### 4. What happens when the API is stopped?
+
+| Page | What appears | Why |
+|---|---|---|
+| `/movies` | The last generated catalogue page still works. | ISR serves the cached page; a regeneration may fail while the API is down. |
+| `/movies/2` | The generated movie detail still works. | SSG serves its build output without calling the API for each request. |
+| `/` | The title and “Counting the votes...” fallback arrive, then the top list fails to render. | SSR makes uncached API requests; Suspense streams the shell before the failed request resolves. The app terminal has the fetch error. |
+| `/movies-client` | “Loading movies...” appears, then the API error message. | The browser's request fails and the client component catches it. |
+
+The timing figures above are expected from the API's 1-second and 1.5-second delays; I could not record local curl timings because the sandbox rejected starting the API listener.
 
