@@ -217,3 +217,17 @@ Without Suspense, the page waits for both sequential API calls before sending it
 
 The timing figures above are expected from the API's 1-second and 1.5-second delays; I could not record local curl timings because the sandbox rejected starting the API listener.
 
+## Lab 5, part 1
+
+### 1. Why does `/api/movies/abc` answer 400, and `/api/movies/99` answer 404? What does the difference tell the client?
+
+`abc` is not a positive whole number, so the request is malformed and the route answers 400. `99` is a valid ID format, but no movie has that ID, so the route answers 404. The client can distinguish invalid input from a valid request for a missing resource.
+
+### 2. Why does `TopMovies` call `getVotes()` from `lib/`, and not fetch its own API?
+
+`TopMovies` is a Server Component, so it can call the server-only data layer directly. Fetching its own API would add a network request and can fail during the build or server render when the app is not listening on its own HTTP port.
+
+### 3. Why does `/movies-client` no longer need `NEXT_PUBLIC_MOVIES_API_URL` or CORS? What does a POST to `/api/movies` answer, and why?
+
+The browser now calls the relative URL `/api/movies` on the same origin, so it needs no separate API address and the browser's same-origin policy allows the request without CORS. A POST gets 405 Method Not Allowed because the Route Handler only exports `GET`.
+

@@ -7,10 +7,9 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 export async function TopMovies() {
-  const [movies, { votes, countedAt }] = await Promise.all([
-    getMovies({ cache: "no-store" }),
-    getVotes({ cache: "no-store" }),
-  ]);
+  // Async Server Component: it calls the data layer directly, not /api/votes.
+  // The two reads do not depend on each other: start them together.
+  const [movies, { votes, countedAt }] = await Promise.all([getMovies(), getVotes()]);
 
   const top = [...votes].sort((a, b) => b.count - a.count).slice(0, 3);
 
