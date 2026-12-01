@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DevShowcase
 
-## Getting Started
+DevShowcase is a developer project portfolio. Visitors can browse projects, inspect their technologies and comments, and submit a project through the app's API.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open the URL printed by Next.js. The project list is at `/projects`; submit a project at `/submit`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To restore the example data after trying a submission:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run reset-data
+```
 
-## Learn More
+## Data flow
 
-To learn more about Next.js, take a look at the following resources:
+`data/projects.json` stores projects. `lib/projects.ts` is server-only and owns JSON reads and writes. Server Components call the data layer directly. Route Handlers expose the API to Client Components. New projects are validated by the server, written to the JSON file, and the affected pages are revalidated.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## API routes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Method and URL | Body | Success | Errors | Called by |
+|---|---|---|---|---|
+| `GET /api/projects` | None | `200` with all projects, or `[]` | `500` generic server error | Projects list Client Component |
+| `GET /api/projects/[slug]` | None | `200` with the project | `400` invalid slug; `404` no project | Project details Client Component |
+| `POST /api/projects` | `title`, `description`, `githubUrl`, optional `liveDemoUrl`, optional `imageUrl`, and `technologies` array | `201` with the created project and a `Location` header | `400` malformed JSON; `422` invalid fields | Submit Project form |
 
-## Deploy on Vercel
+List all projects:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+curl -i http://localhost:3000/api/projects
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Get an existing project:
+
+```bash
+curl -i http://localhost:3000/api/projects/taskflow
+```
+
+Try a missing project:
+
+```bash
+curl -i http://localhost:3000/api/projects/does-not-exist
+```
+
+Create a project:
+
+```bash
+curl -i -X POST http://localhost:3000/api/projects \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Weather Dashboard","description":"A dashboard that shows local weather forecasts and useful daily summaries.","githubUrl":"https://github.com/example/weather-dashboard","liveDemoUrl":"https://example.com/weather-dashboard","imageUrl":"","technologies":["Next.js","TypeScript"]}'
+```
+
+Send invalid fields to see a `422` response:
+
+```bash
+curl -i -X POST http://localhost:3000/api/projects \
+  -H "Content-Type: application/json" \
+  -d '{"title":"x","description":"short","githubUrl":"bad-url","technologies":[]}'
+```
+
+## Checks
+
+```bash
+npm run reset-data
+npm run lint
+npm run build
+```

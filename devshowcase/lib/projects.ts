@@ -1,3 +1,14 @@
+// Server-only data access. Pages and Route Handlers use this module directly.
+import "server-only";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+export type ProjectComment = {
+  id: number;
+  authorName: string;
+  content: string;
+  createdAt: string;
+};
 
 export type Project = {
   id: number;
@@ -9,82 +20,51 @@ export type Project = {
   imageUrl: string;
   createdAt: string;
   technologies: string[];
-  comments: {
-    id: number;
-    authorName: string;
-    content: string;
-    createdAt: string;
-  }[];
+  comments: ProjectComment[];
 };
 
-const projects: Project[] = [
-  {
-    id: 1,
-    title: "AI Study Assistant",
-    slug: "ai-study-assistant",
-    description:
-      "An AI-powered study assistant that helps students understand difficult topics, generate summaries, and prepare for examinations.",
-    githubUrl: "https://github.com/example/ai-study-assistant",
-    liveDemoUrl: "https://example.com/study-assistant",
-    imageUrl: "/projects/study-assistant.png",
-    createdAt: "2026-10-10",
-    technologies: ["Python", "FastAPI", "React", "OpenAI API"],
-    comments: [
-      {
-        id: 1,
-        authorName: "Alex",
-        content: "Great idea! The study features are useful.",
-        createdAt: "2026-10-12",
-      },
-    ],
-  },
-  {
-    id: 2,
-    title: "TaskFlow",
-    slug: "taskflow",
-    description:
-      "A task management application that helps teams organize tasks, track progress, and collaborate efficiently.",
-    githubUrl: "https://github.com/example/taskflow",
-    liveDemoUrl: "https://example.com/taskflow",
-    imageUrl: "/projects/taskflow.png",
-    createdAt: "2026-10-15",
-    technologies: ["Next.js", "TypeScript", "Tailwind CSS"],
-    comments: [
-      {
-        id: 2,
-        authorName: "Jordan",
-        content: "The interface looks clean and easy to use.",
-        createdAt: "2026-10-16",
-      },
-    ],
-  },
-  {
-    id: 3,
-    title: "EcoTrack",
-    slug: "ecotrack",
-    description:
-      "A sustainability dashboard that helps users monitor their daily activities and understand their environmental impact.",
-    githubUrl: "https://github.com/example/ecotrack",
-    liveDemoUrl: "https://example.com/ecotrack",
-    imageUrl: "/projects/ecotrack.png",
-    createdAt: "2026-10-20",
-    technologies: ["JavaScript", "Node.js", "MongoDB"],
-    comments: [
-      {
-        id: 3,
-        authorName: "Sam",
-        content: "A useful project for promoting sustainability.",
-        createdAt: "2026-10-21",
-      },
-    ],
-  },
-];
+export type ProjectInput = Pick<
+  Project,
+  "title" | "description" | "githubUrl" | "liveDemoUrl" | "imageUrl" | "technologies"
+>;
 
-export async function getProjects(): Promise<Project[]> {
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-  return projects;
+async function readProjects(): Promise<Project[]> {
+  const file = path.join(process.cwd(), "data", "projects.json");
+  return JSON.parse(await readFile(file, "utf8")) as Project[];
 }
 
-export function getProject(slug: string): Project | undefined {
+async function writeProjects(projects: Project[]): Promise<void> {
+  const file = path.join(process.cwd(), "data", "projects.json");
+  await writeFile(file, `${JSON.stringify(projects, null, 2)}\n`);
+}
+
+export async function getProjects(): Promise<Project[]> {
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  return readProjects();
+}
+
+export async function getProject(slug: string): Promise<Project | undefined> {
+  const projects = await readProjects();
   return projects.find((project) => project.slug === slug);
+}
+
+export function projectSlug(title: string): string {
+  return title
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export async function createProject(input: ProjectInput): Promise<Project> {
+  const projects = await readProjects();
+  const project: Project = {
+    id: Math.max(0, ...projects.map((item) => item.id)) + 1,
+    ...input,
+    slug: projectSlug(input.title),
+    createdAt: new Date().toISOString(),
+    comments: [],
+  };
+  await writeProjects([...projects, project]);
+  return project;
 }

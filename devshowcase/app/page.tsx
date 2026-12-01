@@ -34,6 +34,12 @@ export default async function Home() {
         >
           Explore Projects
         </Link>
+        <Link
+          href="/submit"
+          className="mt-8 ml-3 inline-block rounded-lg border px-6 py-3 font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        >
+          Submit a Project
+        </Link>
       </section>
 
       <section className="mt-16">
