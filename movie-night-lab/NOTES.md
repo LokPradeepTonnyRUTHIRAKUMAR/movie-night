@@ -231,3 +231,17 @@ The timing figures above are expected from the API's 1-second and 1.5-second del
 
 The browser now calls the relative URL `/api/movies` on the same origin, so it needs no separate API address and the browser's same-origin policy allows the request without CORS. A POST gets 405 Method Not Allowed because the Route Handler only exports `GET`.
 
+## Lab 5, part 2
+
+### 1. Why does the API validate the rating, and how can a caller send an invalid rating without the form?
+
+The form is only one possible caller; anyone can send a request directly to the API, so the server must validate the rating too. For example, `curl -i -X POST -H "Content-Type: application/json" -d '{"author":"Sam","rating":7,"text":"A sufficiently long review."}' http://localhost:3000/api/movies/2/reviews` sends a rating of 7 and should receive 422.
+
+### 2. What happens to a new review without `revalidatePath`, and what does `router.refresh()` do?
+
+The review is written to `data/reviews.json`, but the statically generated movie page remains cached and does not show it. `router.refresh()` requests a fresh server component payload; it does not invalidate the cached static page by itself. Calling `revalidatePath` after the write invalidates that page so the refresh can show the new review.
+
+### 3. When Prisma replaces `data/*.json` in session 9, which files change?
+
+The data access functions in `lib/movies.ts` change to read and write through Prisma instead of JSON files. The Route Handlers, their validation and response shapes, and the page and client components can keep using the same functions and API contract.
+
