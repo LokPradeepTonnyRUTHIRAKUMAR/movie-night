@@ -41,6 +41,7 @@ export default function RootLayout({
               Movie Night
             </Link>
             <NavLink href="/movies">Movies</NavLink>
+            <NavLink href="/movies-client">Client Movies</NavLink>
             <NavLink href="/about">About</NavLink>
           </nav>
         </header>
