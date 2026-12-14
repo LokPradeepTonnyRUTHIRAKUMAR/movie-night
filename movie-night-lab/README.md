@@ -16,6 +16,19 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Local database
+
+The Movie Night API uses Prisma with a local SQLite database. On a fresh checkout, create the environment file, install packages, apply the migration, and seed the starter data:
+
+```bash
+cp .env.example .env
+npm install
+npm run db:migrate
+npm run db:seed
+```
+
+Run `npm run dev` to start the app. `npm run reset-data` resets the development database and reloads the fixtures from `data/seed/`.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

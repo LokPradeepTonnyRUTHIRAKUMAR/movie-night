@@ -243,5 +243,21 @@ The review is written to `data/reviews.json`, but the statically generated movie
 
 ### 3. When Prisma replaces `data/*.json` in session 9, which files change?
 
-The data access functions in `lib/movies.ts` change to read and write through Prisma instead of JSON files. The Route Handlers, their validation and response shapes, and the page and client components can keep using the same functions and API contract.
+The data access functions in `lib/movies.ts` change to read and write through Prisma instead of JSON files. Prisma setup also adds the schema, migration, client instance, and seed script. The Route Handlers, their validation and response shapes, and the page and client components keep using the same functions and API contract.
+
+## Lab 6 – Session 9: Prisma persistence
+
+Movie, vote, and review data now lives in the local SQLite database at `dev.db`. Prisma schema and migration files define the tables, while `data/seed/` keeps the starter fixtures. `lib/movies.ts` owns database access; API routes and UI components continue using the same functions and response shapes. Review timestamps are converted back to ISO strings at that boundary.
+
+To set up a fresh checkout:
+
+```bash
+cp .env.example .env
+npm install
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+`npm run reset-data` recreates the local database and reseeds it from the fixtures.
 
