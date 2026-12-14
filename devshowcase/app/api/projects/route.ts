@@ -1,6 +1,12 @@
 import { revalidatePath } from "next/cache";
 import { jsonError, readJson, serverError } from "@/lib/http";
-import { createProject, getProject, getProjects, projectSlug } from "@/lib/projects";
+import {
+  createProject,
+  getProject,
+  getProjects,
+  isUniqueConstraintError,
+  projectSlug,
+} from "@/lib/projects";
 import { validateProjectInput } from "@/lib/validate";
 
 export async function GET() {
@@ -33,6 +39,9 @@ export async function POST(request: Request) {
       headers: { Location: `/api/projects/${project.slug}` },
     });
   } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      return jsonError(422, "Invalid project", { title: "A project with this title already exists." });
+    }
     return serverError(err);
   }
 }

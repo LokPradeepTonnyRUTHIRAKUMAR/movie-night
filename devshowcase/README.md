@@ -1,17 +1,20 @@
 # DevShowcase
 
-DevShowcase is a developer project portfolio. Visitors can browse projects, inspect their technologies and comments, and submit a project through the app's API.
+DevShowcase is a developer project portfolio. Visitors can browse projects, inspect their technologies, add comments, submit projects, and edit or delete existing projects.
 
 ## Run locally
 
 ```bash
+cp .env.example .env
 npm install
+npm run db:migrate
+npm run db:seed
 npm run dev
 ```
 
 Open the URL printed by Next.js. The project list is at `/projects`; submit a project at `/submit`.
 
-To restore the example data after trying a submission:
+To reset the development database and restore the example data (this erases local changes):
 
 ```bash
 npm run reset-data
@@ -19,7 +22,7 @@ npm run reset-data
 
 ## Data flow
 
-`data/projects.json` stores projects. `lib/projects.ts` is server-only and owns JSON reads and writes. Server Components call the data layer directly. Route Handlers expose the API to Client Components. New projects are validated by the server, written to the JSON file, and the affected pages are revalidated.
+Prisma stores projects, technologies, and comments in a local SQLite database. `lib/projects.ts` is server-only and owns database reads and writes. The seed fixture lives in `data/seed/projects.json`. Server Components call the data layer directly; Route Handlers expose it to Client Components. Writes are validated on the server and revalidate affected pages.
 
 ## API routes
 
@@ -28,6 +31,10 @@ npm run reset-data
 | `GET /api/projects` | None | `200` with all projects, or `[]` | `500` generic server error | Projects list Client Component |
 | `GET /api/projects/[slug]` | None | `200` with the project | `400` invalid slug; `404` no project | Project details Client Component |
 | `POST /api/projects` | `title`, `description`, `githubUrl`, optional `liveDemoUrl`, optional `imageUrl`, and `technologies` array | `201` with the created project and a `Location` header | `400` malformed JSON; `422` invalid fields | Submit Project form |
+| `PUT /api/projects/[slug]` | Same project fields | `200` with updated project | `400`, `404`, `422` | Edit Project form |
+| `DELETE /api/projects/[slug]` | None | `204` | `400`, `404` | Project detail page |
+| `GET /api/projects/[slug]/comments` | None | `200` with comments | `400`, `404` | Project detail page |
+| `POST /api/projects/[slug]/comments` | `authorName`, `content` | `201` with the comment | `400` malformed JSON; `404` project missing; `422` invalid fields | Project detail page |
 
 List all projects:
 

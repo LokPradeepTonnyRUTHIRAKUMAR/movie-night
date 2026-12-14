@@ -1,4 +1,4 @@
-import type { ProjectInput } from "@/lib/projects";
+import type { CommentInput, ProjectInput } from "@/lib/projects";
 
 export type FieldErrors = Record<string, string>;
 export type Validation<T> = { ok: true; data: T } | { ok: false; fields: FieldErrors };
@@ -52,12 +52,13 @@ export function validateProjectInput(body: unknown): Validation<ProjectInput> {
   const technologies = technologyValues
     .map((technology) => (typeof technology === "string" ? technology.trim() : ""))
     .filter(Boolean);
+  const uniqueTechnologies = [...new Map(technologies.map((technology) => [technology.toLowerCase(), technology])).values()];
   if (
     !Array.isArray(input.technologies) ||
     !technologiesAreStrings ||
-    technologies.length === 0 ||
-    technologies.length > 8 ||
-    technologies.some((technology) => technology.length > 40)
+    uniqueTechnologies.length === 0 ||
+    uniqueTechnologies.length > 8 ||
+    uniqueTechnologies.some((technology) => technology.length > 40)
   ) {
     fields.technologies = "Enter 1 to 8 technologies, each no longer than 40 characters.";
   }
@@ -69,6 +70,23 @@ export function validateProjectInput(body: unknown): Validation<ProjectInput> {
   if (Object.keys(fields).length) return { ok: false, fields };
   return {
     ok: true,
-    data: { title, description, githubUrl, liveDemoUrl, imageUrl, technologies },
+    data: { title, description, githubUrl, liveDemoUrl, imageUrl, technologies: uniqueTechnologies },
   };
+}
+
+export function validateCommentInput(body: unknown): Validation<CommentInput> {
+  const input = asObject(body);
+  const fields: FieldErrors = {};
+  const authorName = typeof input.authorName === "string" ? input.authorName.trim() : "";
+  const content = typeof input.content === "string" ? input.content.trim() : "";
+
+  if (authorName.length < 2 || authorName.length > 40) {
+    fields.authorName = "Enter 2 to 40 characters.";
+  }
+  if (content.length < 3 || content.length > 1000) {
+    fields.content = "Enter 3 to 1000 characters.";
+  }
+
+  if (Object.keys(fields).length) return { ok: false, fields };
+  return { ok: true, data: { authorName, content } };
 }

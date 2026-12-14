@@ -1,7 +1,6 @@
-// Server-only data access. Pages and Route Handlers use this module directly.
 import "server-only";
-import { readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
+import type { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
 
 export type ProjectComment = {
   id: number;
@@ -28,24 +27,75 @@ export type ProjectInput = Pick<
   "title" | "description" | "githubUrl" | "liveDemoUrl" | "imageUrl" | "technologies"
 >;
 
-async function readProjects(): Promise<Project[]> {
-  const file = path.join(process.cwd(), "data", "projects.json");
-  return JSON.parse(await readFile(file, "utf8")) as Project[];
+export type CommentInput = Pick<ProjectComment, "authorName" | "content">;
+
+const projectInclude = {
+  projectTechnologies: { include: { technology: true } },
+  comments: { orderBy: { createdAt: "asc" } },
+} satisfies Prisma.ProjectInclude;
+
+type ProjectRecord = Prisma.ProjectGetPayload<{ include: typeof projectInclude }>;
+
+function toProject(record: ProjectRecord): Project {
+  return {
+    id: record.id,
+    title: record.title,
+    slug: record.slug,
+    description: record.description,
+    githubUrl: record.githubUrl,
+    liveDemoUrl: record.liveDemoUrl,
+    imageUrl: record.imageUrl,
+    createdAt: record.createdAt.toISOString(),
+    technologies: record.projectTechnologies
+      .map((link) => link.technology.name)
+      .sort((a, b) => a.localeCompare(b)),
+    comments: record.comments.map((comment) => ({
+      id: comment.id,
+      authorName: comment.authorName,
+      content: comment.content,
+      createdAt: comment.createdAt.toISOString(),
+    })),
+  };
 }
 
-async function writeProjects(projects: Project[]): Promise<void> {
-  const file = path.join(process.cwd(), "data", "projects.json");
-  await writeFile(file, `${JSON.stringify(projects, null, 2)}\n`);
+function technologyCategory(name: string): string {
+  const value = name.toLowerCase();
+  if (["react", "next.js", "tailwind css", "vue", "svelte"].includes(value)) return "Frontend";
+  if (["node.js", "fastapi", "express", "django"].includes(value)) return "Backend";
+  if (["mongodb", "postgresql", "sqlite", "mysql"].includes(value)) return "Database";
+  if (["python", "javascript", "typescript", "java", "go"].includes(value)) return "Language";
+  if (value.includes("openai") || value === "ai") return "AI";
+  return "Tools";
+}
+
+function technologyLinks(technologies: string[]) {
+  return {
+    create: technologies.map((name) => ({
+      technology: {
+        connectOrCreate: {
+          where: { name },
+          create: { name, category: technologyCategory(name) },
+        },
+      },
+    })),
+  };
 }
 
 export async function getProjects(): Promise<Project[]> {
   await new Promise((resolve) => setTimeout(resolve, 800));
-  return readProjects();
+  const projects = await prisma.project.findMany({
+    include: projectInclude,
+    orderBy: { id: "asc" },
+  });
+  return projects.map(toProject);
 }
 
 export async function getProject(slug: string): Promise<Project | undefined> {
-  const projects = await readProjects();
-  return projects.find((project) => project.slug === slug);
+  const project = await prisma.project.findUnique({
+    where: { slug },
+    include: projectInclude,
+  });
+  return project ? toProject(project) : undefined;
 }
 
 export function projectSlug(title: string): string {
@@ -56,15 +106,76 @@ export function projectSlug(title: string): string {
     .replace(/^-|-$/g, "");
 }
 
+export function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "P2002"
+  );
+}
+
 export async function createProject(input: ProjectInput): Promise<Project> {
-  const projects = await readProjects();
-  const project: Project = {
-    id: Math.max(0, ...projects.map((item) => item.id)) + 1,
-    ...input,
-    slug: projectSlug(input.title),
-    createdAt: new Date().toISOString(),
-    comments: [],
+  const { technologies, ...projectData } = input;
+  const project = await prisma.project.create({
+    data: {
+      ...projectData,
+      slug: projectSlug(input.title),
+      projectTechnologies: technologyLinks(technologies),
+    },
+    include: projectInclude,
+  });
+  return toProject(project);
+}
+
+export async function updateProject(
+  slug: string,
+  input: ProjectInput,
+): Promise<Project | undefined> {
+  const existing = await prisma.project.findUnique({
+    where: { slug },
+    select: { id: true },
+  });
+  if (!existing) return undefined;
+  const { technologies, ...projectData } = input;
+
+  const project = await prisma.project.update({
+    where: { slug },
+    data: {
+      ...projectData,
+      slug: projectSlug(input.title),
+      projectTechnologies: {
+        deleteMany: {},
+        ...technologyLinks(technologies),
+      },
+    },
+    include: projectInclude,
+  });
+  return toProject(project);
+}
+
+export async function deleteProject(slug: string): Promise<boolean> {
+  const result = await prisma.project.deleteMany({ where: { slug } });
+  return result.count > 0;
+}
+
+export async function createComment(
+  slug: string,
+  input: CommentInput,
+): Promise<ProjectComment | undefined> {
+  const project = await prisma.project.findUnique({
+    where: { slug },
+    select: { id: true },
+  });
+  if (!project) return undefined;
+
+  const comment = await prisma.comment.create({
+    data: { ...input, projectId: project.id },
+  });
+  return {
+    id: comment.id,
+    authorName: comment.authorName,
+    content: comment.content,
+    createdAt: comment.createdAt.toISOString(),
   };
-  await writeProjects([...projects, project]);
-  return project;
 }
