@@ -2,13 +2,30 @@
 
 DevShowcase is a developer project portfolio. Visitors can browse projects, inspect their technologies, add comments, submit projects, and edit or delete existing projects.
 
-## Run locally
+## Database setup
+
+DevShowcase uses PostgreSQL through Prisma. Set `DATABASE_URL` to a PostgreSQL connection string before running migrations, seeding, or the app. For local development, create a PostgreSQL database named `devshowcase` and use the local URL in `.env.example`.
 
 ```bash
 cp .env.example .env
 npm install
 npm run db:migrate
 npm run db:seed
+npm run dev
+```
+
+## Deploy on Vercel
+
+1. Import this repository into Vercel and set **Root Directory** to `devshowcase`.
+2. Create or connect a managed PostgreSQL database from Vercel Marketplace and add its connection string as the `DATABASE_URL` environment variable for Production (and Preview if needed).
+3. Before the first production deploy, run `npm run db:deploy` from this directory with `DATABASE_URL` set to the production database URL. Keep the migration files in `prisma/migrations` committed.
+4. Deploy the project. Vercel uses `npm run build`; `postinstall` generates the Prisma client.
+
+Do not use the local SQLite database for deployment. Vercel's function filesystem is not a durable database.
+
+## Run locally
+
+```bash
 npm run dev
 ```
 
@@ -22,7 +39,7 @@ npm run reset-data
 
 ## Data flow
 
-Prisma stores projects, technologies, and comments in a local SQLite database. `lib/projects.ts` is server-only and owns database reads and writes. The seed fixture lives in `data/seed/projects.json`. Server Components call the data layer directly; Route Handlers expose it to Client Components. Writes are validated on the server and revalidate affected pages.
+Prisma stores projects, technologies, and comments in PostgreSQL. `lib/projects.ts` is server-only and owns database reads and writes. The seed fixture lives in `data/seed/projects.json`. Server Components call the data layer directly; Route Handlers expose it to Client Components. Writes are validated on the server and revalidate affected pages.
 
 ## API routes
 
