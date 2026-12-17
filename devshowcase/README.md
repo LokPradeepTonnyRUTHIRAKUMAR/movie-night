@@ -18,8 +18,8 @@ npm run dev
 
 1. Import this repository into Vercel and set **Root Directory** to `devshowcase`.
 2. Create or connect a managed PostgreSQL database from Vercel Marketplace and add its connection string as the `DATABASE_URL` environment variable for Production (and Preview if needed).
-3. Before the first production deploy, run `npm run db:deploy` from this directory with `DATABASE_URL` set to the production database URL. Keep the migration files in `prisma/migrations` committed.
-4. Deploy the project. Vercel uses `npm run build`; `postinstall` generates the Prisma client.
+3. Before the first production deploy, run `npm run db:deploy` from this directory with `DATABASE_URL` set to the production database URL. For a fresh database, run `npm run db:seed` once to load the example projects. Keep the migration files in `prisma/migrations` committed.
+4. Deploy the project. Vercel uses `npm run build`; `postinstall` generates the Prisma client. Set `DATABASE_URL` in Vercel before deploying because the home page reads from the database while building.
 
 Do not use the local SQLite database for deployment. Vercel's function filesystem is not a durable database.
 
