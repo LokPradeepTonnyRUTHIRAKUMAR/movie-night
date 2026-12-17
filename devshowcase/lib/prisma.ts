@@ -7,9 +7,10 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 function createPrismaClient() {
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString =
+    process.env.DATABASE_URL_POOLED ?? process.env.DATABASE_URL;
   if (!connectionString) {
-    throw new Error("DATABASE_URL must be set to connect to PostgreSQL.");
+    throw new Error("DATABASE_URL or DATABASE_URL_POOLED must be set to connect to PostgreSQL.");
   }
 
   const adapter = new PrismaPg({ connectionString });
